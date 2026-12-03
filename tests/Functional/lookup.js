@@ -401,11 +401,17 @@ describe('Func: must correct lookup for one IPv4/IPv6 address', () => {
             expectedIpFamily: 4,
             checkResult(done, err, address, family) {
                 const expectedHostName = this.host;
-                const expectedMessage = `Empty "AAAA" records list for ${this.host}`;
+                // This answer depends on the live DNS of the name (AES-85): an empty AAAA list once,
+                // "no data" (ENOTFOUND) since late 2026. Both mean "no IPv6 address";
+                // anything else, or an address, is a failure.
+                const expectedMessages = [
+                    `Empty "AAAA" records list for ${this.host}`,
+                    `queryAaaa ENOTFOUND ${this.host}`
+                ];
 
                 assert.instanceOf(err, Error);
 
-                assert.strictEqual(err.message, expectedMessage);
+                assert.include(expectedMessages, err.message);
                 assert.strictEqual(err.hostname, expectedHostName);
 
                 assert.isUndefined(address);
@@ -418,11 +424,14 @@ describe('Func: must correct lookup for one IPv4/IPv6 address', () => {
 
     testCases.forEach(testCase => {
         it(`${testCase.title} - ${testCase.host}`, done => {
-            lookup(
-                testCase.host,
-                { family: testCase.family },
-                testCase.checkResult.bind(testCase, done)
-            );
+            lookup(testCase.host, { family: testCase.family }, (...args) => {
+                // a failed assertion in the callback is reported as itself, not as a timeout of 15 seconds (AES-85)
+                try {
+                    testCase.checkResult(done, ...args);
+                } catch (error) {
+                    done(error);
+                }
+            });
         });
     });
 });
