@@ -1,5 +1,13 @@
 # Changelog
 
+### 2.1.1
+
+No change of the library.
+
+- The package holds only what is needed: no CI files or tests.
+- Published to npm by GitHub from the version tag (trusted publishing, with provenance).
+- Development: dependencies of the test tools updated (security advisories), a test fixed.
+
 ### 2.1.0
 
 FEATURES:

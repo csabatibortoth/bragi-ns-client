@@ -1,6 +1,6 @@
 {
   "name": "bragi-ns-client",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "An implementation to speed up the nodejs `dns.lookup` method by avoiding thread pool and using resolve4/resolve6 with DNS TTL values",
   "main": "index.js",
   "engines": {
@@ -14,6 +14,11 @@
     "func-test": "mocha --timeout 15000 tests/Functional",
     "test:coverage": "c8 --reporter=text --reporter=lcov mocha --timeout 15000 tests"
   },
+  "files": [
+    "index.js",
+    "src/",
+    "CHANGELOG.md"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/csabatibortoth/bragi-ns-client.git"
@@ -42,5 +47,9 @@
   "bugs": {
     "url": "https://github.com/csabatibortoth/bragi-ns-client/issues"
   },
-  "homepage": "https://github.com/csabatibortoth/bragi-ns-client"
+  "homepage": "https://github.com/csabatibortoth/bragi-ns-client",
+  "overrides": {
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10"
+  }
 }
