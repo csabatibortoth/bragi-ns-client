@@ -15,14 +15,20 @@ const TYPE = {
     NS:     2,
     CNAME:  5,
     SOA:    6,
+    PTR:    12,
+    MX:     15,
+    TXT:    16,
     AAAA:   28,
+    SRV:    33,
+    NAPTR:  35,
     DNAME:  39,
     OPT:    41,
     DS:     43,
     RRSIG:  46,
     NSEC:   47,
     DNSKEY: 48,
-    NSEC3:  50
+    NSEC3:  50,
+    CAA:    257
 };
 
 const CLASS_IN = 1;
@@ -400,7 +406,9 @@ function readRdata(buffer, type, start, end) {
 
             return {rdata, data: {address: formatIPv6(rdata)}};
         case TYPE.CNAME:
-        case TYPE.DNAME: {
+        case TYPE.DNAME:
+        case TYPE.NS:
+        case TYPE.PTR: {
             const target = readName(buffer, start);
 
             if (target.end !== end) {
@@ -409,6 +417,118 @@ function readRdata(buffer, type, start, end) {
 
             return {rdata: nameToWire(target.name), data: {target: target.name}};
         }
+        // The types whose names are written in lowercase and not compressed when signed (RFC 4034 6.2)
+        case TYPE.MX: {
+            atLeast(3);
+
+            const exchange = readName(buffer, start + 2);
+
+            if (exchange.end !== end) {
+                throw new RangeError('invalid RDATA length');
+            }
+
+            return {
+                rdata: Buffer.concat([rdata.subarray(0, 2), nameToWire(exchange.name)]),
+                data:  {priority: rdata.readUInt16BE(0), exchange: exchange.name}
+            };
+        }
+        case TYPE.SRV: {
+            atLeast(7);
+
+            const target = readName(buffer, start + 6);
+
+            if (target.end !== end) {
+                throw new RangeError('invalid RDATA length');
+            }
+
+            return {
+                rdata: Buffer.concat([rdata.subarray(0, 6), nameToWire(target.name)]),
+                data:  {
+                    priority: rdata.readUInt16BE(0),
+                    weight:   rdata.readUInt16BE(2),
+                    port:     rdata.readUInt16BE(4),
+                    target:   target.name
+                }
+            };
+        }
+        case TYPE.SOA: {
+            const host  = readName(buffer, start);
+            const admin = readName(buffer, host.end);
+
+            if (admin.end + 20 !== end) {
+                throw new RangeError('invalid RDATA length');
+            }
+
+            const numbers = slice(buffer, admin.end, end);
+
+            return {
+                rdata: Buffer.concat([nameToWire(host.name), nameToWire(admin.name), numbers]),
+                data:  {
+                    host:    host.name,
+                    admin:   admin.name,
+                    serial:  numbers.readUInt32BE(0),
+                    refresh: numbers.readUInt32BE(4),
+                    retry:   numbers.readUInt32BE(8),
+                    expire:  numbers.readUInt32BE(12),
+                    minimum: numbers.readUInt32BE(16)
+                }
+            };
+        }
+        case TYPE.NAPTR: {
+            atLeast(7);
+
+            // order, preference, then three character strings, then the replacement name
+            let position = start + 4;
+            const strings = [];
+
+            for (let i = 0; i < 3; i++) {
+                const length = slice(buffer, position, position + 1)[0];
+
+                strings.push(slice(buffer, position + 1, position + 1 + length).toString('latin1'));
+                position += 1 + length;
+            }
+
+            const replacement = readName(buffer, position);
+
+            if (replacement.end !== end) {
+                throw new RangeError('invalid RDATA length');
+            }
+
+            return {
+                rdata: Buffer.concat([slice(buffer, start, position), nameToWire(replacement.name)]),
+                data:  {
+                    order:       rdata.readUInt16BE(0),
+                    preference:  rdata.readUInt16BE(2),
+                    flags:       strings[0],
+                    service:     strings[1],
+                    regexp:      strings[2],
+                    replacement: replacement.name
+                }
+            };
+        }
+        case TYPE.TXT: {
+            const strings = [];
+
+            for (let position = 0; position < rdata.length;) {
+                const length = rdata[position];
+
+                strings.push(slice(rdata, position + 1, position + 1 + length).toString('latin1'));
+                position += 1 + length;
+            }
+
+            return {rdata, data: {strings}};
+        }
+        case TYPE.CAA:
+            atLeast(2);
+
+            return {
+                rdata,
+                data: {
+                    flags: rdata[0],
+                    tag:   slice(rdata, 2, 2 + rdata[1]).toString('latin1'),
+                    value: rdata.subarray(2 + rdata[1]).toString('latin1')
+                }
+            };
         case TYPE.DS:
             atLeast(5);
 

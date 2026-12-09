@@ -1,5 +1,15 @@
 # Changelog
 
+### 2.2.0
+
+FEATURES:
+
+- `createResolver(options)` gives the records of any type, validated like the addresses: MX, TXT, NS, SRV, CAA, SOA,
+PTR, NAPTR, and any other type as the canonical data. `resolve(name, type)` answers `{records, ttl, secure}`. The
+errors are the ones of `createLookup`, and `ENODATA` / `ENOTFOUND` come with a validated proof of denial. See the README
+- The data of NS, PTR, MX, SRV, SOA, NAPTR, TXT and CAA records is read (names uncompressed and in lowercase, as
+they are signed); before, only the addresses could be validated
+
 ### 2.1.1
 
 No change of the library.
