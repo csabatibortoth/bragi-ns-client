@@ -133,6 +133,7 @@ describe('Unit: records of any type', () => {
                 assert.fail('must be rejected');
             } catch (error) {
                 assert.equal(error.code, 'ENODATA');
+                assert.equal(error.secure, true, 'a denial proven by signatures says so');
             }
         });
     });

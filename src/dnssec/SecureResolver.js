@@ -130,7 +130,12 @@ class SecureResolver {
         }
 
         if (result.negative) {
-            throw fail(result.nxdomain ? 'ENOTFOUND' : 'ENODATA');
+            const error = fail(result.nxdomain ? 'ENOTFOUND' : 'ENODATA');
+
+            // true when the denial is proven by signatures: not the same as an answer nobody checked
+            error.secure = result.secure === true;
+
+            throw error;
         }
 
         return {result, ttl: Math.max(0, Math.floor((result.expiresAt - Date.now()) / 1000))};
