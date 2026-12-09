@@ -56,6 +56,26 @@ class SecureResolver {
     }
 
     /**
+     * The records of any type, validated like the addresses: `{records: [{type, ttl, rdata, data}], ttl, secure}`.
+     * `rdata` is the canonical form (names in lowercase and not compressed), `data` the parsed data of the types
+     * that are known (see wire.js), undefined for the others. Errors are the ones of `resolve4`, and `ENODATA` /
+     * `ENOTFOUND` for an answer without records.
+     *
+     * @param {string} hostname
+     * @param {number} type
+     * @returns {Promise<{records: Object[], ttl: number, secure: boolean}>} records: `{type, ttl, rdata, data}`
+     */
+    async resolve(hostname, type) {
+        const {result, ttl} = await this._fetch(hostname, type, `query${type}`);
+
+        return {
+            records: result.records.map(record => ({type: record.type, ttl, rdata: record.rdata, data: record.data})),
+            ttl,
+            secure:  result.secure
+        };
+    }
+
+    /**
      * @param {string} hostname
      * @param {number} type
      * @param {string} syscall
@@ -63,6 +83,19 @@ class SecureResolver {
      * @private
      */
     async _resolve(hostname, type, syscall) {
+        const {result, ttl} = await this._fetch(hostname, type, syscall);
+
+        return result.records.map(record => ({address: record.data.address, ttl, secure: result.secure}));
+    }
+
+    /**
+     * @param {string} hostname
+     * @param {number} type
+     * @param {string} syscall
+     * @returns {Promise<{result: Object, ttl: number}>}
+     * @private
+     */
+    async _fetch(hostname, type, syscall) {
         const fail = (code, detail) => {
             const error = new Error(`${syscall} ${code} ${hostname}` + (detail ? `: ${detail}` : ''));
 
@@ -97,12 +130,15 @@ class SecureResolver {
         }
 
         if (result.negative) {
-            throw fail(result.nxdomain ? 'ENOTFOUND' : 'ENODATA');
+            const error = fail(result.nxdomain ? 'ENOTFOUND' : 'ENODATA');
+
+            // true when the denial is proven by signatures: not the same as an answer nobody checked
+            error.secure = result.secure === true;
+
+            throw error;
         }
 
-        const ttl = Math.max(0, Math.floor((result.expiresAt - Date.now()) / 1000));
-
-        return result.records.map(record => ({address: record.data.address, ttl, secure: result.secure}));
+        return {result, ttl: Math.max(0, Math.floor((result.expiresAt - Date.now()) / 1000))};
     }
 
     /**

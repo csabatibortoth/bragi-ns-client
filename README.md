@@ -335,6 +335,27 @@ createLookup({dnssec: 'validate'})('dnssec-failed.org', 4, console.log);
 //   hostname: 'dnssec-failed.org'
 ```
 
+### Records of any type
+
+`createLookup` is for addresses. `createResolver` gives the records of any type, checked in the same way:
+
+```js
+const {createResolver} = require('bragi-ns-client');
+
+const resolver = createResolver({dnssec: 'validate'});
+
+const {records, secure, ttl} = await resolver.resolve('example.com', 'MX');
+// records === [{type: 15, ttl: 3600, rdata: <Buffer ...>, data: {priority: 10, exchange: 'mail.example.com'}}]
+// secure === true when the answer is signed and valid, false when the domain is not signed
+```
+
+The type is a name (`MX`, `TXT`, `NS`, `SRV`, `CAA`, `SOA`, `PTR`, `NAPTR`, `TLSA`, `SSHFP`, `SVCB`, `HTTPS`...), a number or
+`TYPE<number>`. `rdata` is the data as it is signed (names in lowercase, not compressed); `data` is parsed for NS, PTR,
+MX, SRV, SOA, NAPTR, TXT and CAA and `undefined` for the other types. The options are those of `createLookup` that
+belong to DNSSEC: `dnssec` (`'validate'` by default), `requireSecure`, `servers`, `timeout` and `tries`. The errors
+are the same, and a name without records of the type gives `ENODATA` (`ENOTFOUND` for a name that does not exist),
+the proof of it validated too.
+
 ### Details
 
 - With DNSSEC the package talks to the DNS servers by itself (UDP with a fallback to TCP), because `node:dns` gives
